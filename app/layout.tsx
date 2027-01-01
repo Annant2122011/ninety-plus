@@ -22,9 +22,14 @@ const description =
   'NINETY+ is an FC Mobile intelligence desk: player ratings, news, live events, redeem codes and the current lineup — managed as one clear reference hub.'
 
 export const metadata: Metadata = {
-  metadataBase: process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
-    : undefined,
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ??
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : process.env.VERCEL_URL
+          ? `https://${process.env.VERCEL_URL}`
+          : 'http://localhost:3000'),
+  ),
   title: {
     default: 'NINETY+ · FC Mobile stats, news, events and redeem codes',
     template: '%s · NINETY+',
@@ -61,6 +66,9 @@ export const metadata: Metadata = {
     apple: '/apple-icon.png',
   },
 }
+
+// Revalidate frequently so player, event, and redeem-code data stays current.
+export const revalidate = 300
 
 export const viewport: Viewport = {
   colorScheme: 'dark',

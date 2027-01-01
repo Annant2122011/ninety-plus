@@ -68,7 +68,9 @@ export async function getSiteInfo(): Promise<SiteInfo> {
 }
 
 export async function getNews(limit?: number): Promise<NewsEntry[]> {
-  const entries = (await getCollection('news')).filter(isPublished)
+  const entries = (await getCollection('news'))
+    .filter(isPublished)
+    .sort((a, b) => (b.data.date ?? '').localeCompare(a.data.date ?? ''))
   return typeof limit === 'number' ? entries.slice(0, limit) : entries
 }
 
@@ -78,7 +80,9 @@ export async function getNewsBySlug(slug: string): Promise<NewsEntry | null> {
 }
 
 export async function getPlayers(): Promise<PlayerEntry[]> {
-  return (await getCollection('players')).filter(isPublished)
+  return (await getCollection('players'))
+    .filter(isPublished)
+    .sort((a, b) => b.data.ovr - a.data.ovr || a.data.name.localeCompare(b.data.name))
 }
 
 export async function getPlayerBySlug(slug: string): Promise<PlayerEntry | null> {
