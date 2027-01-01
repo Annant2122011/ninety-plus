@@ -7,6 +7,11 @@ import {
   type UIMessage,
 } from 'ai'
 import {
+  AI_MODEL_ID,
+  GATEWAY_NOT_CONNECTED_MESSAGE,
+  hasGatewayCredentials,
+} from '@/lib/ai/gateway'
+import {
   buildPublicSystemPrompt,
   buildSiteContext,
   buildStudioSnapshot,
@@ -16,8 +21,6 @@ import { createStudioTools } from '@/lib/ai/tools'
 
 export const maxDuration = 60
 
-const MODEL_ID = 'anthropic/claude-sonnet-5.5'
-
 type ChatPayload = { messages?: UIMessage[]; mode?: 'public' | 'studio' }
 
 export async function POST(request: Request) {
@@ -25,12 +28,16 @@ export async function POST(request: Request) {
   try {
     payload = await request.json()
   } catch {
-    return Response.json({ error: 'Invalid request body.' }, { status: 400 })
+    return new Response('Invalid request body.', { status: 400 })
   }
 
   const messages = payload.messages
   if (!Array.isArray(messages) || messages.length === 0) {
-    return Response.json({ error: 'No messages provided.' }, { status: 400 })
+    return new Response('No messages provided.', { status: 400 })
+  }
+
+  if (!hasGatewayCredentials()) {
+    return new Response(GATEWAY_NOT_CONNECTED_MESSAGE, { status: 503 })
   }
 
   const isStudio = payload.mode === 'studio'
@@ -44,7 +51,7 @@ export async function POST(request: Request) {
 
   try {
     const result = streamText({
-      model: MODEL_ID,
+      model: AI_MODEL_ID,
       system,
       messages: await convertToModelMessages(messages),
       ...(isStudio
@@ -63,6 +70,6 @@ export async function POST(request: Request) {
     })
   } catch (error) {
     console.error('[v0] AI chat failed to start:', error)
-    return Response.json({ error: 'The desk is unavailable right now.' }, { status: 502 })
+    return new Response('The desk is unavailable right now.', { status: 502 })
   }
 }

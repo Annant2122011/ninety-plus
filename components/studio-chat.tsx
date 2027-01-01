@@ -251,9 +251,11 @@ export function StudioChat() {
         {error && (
           <p
             role="alert"
-            className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-foreground/80"
+            className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground/80"
           >
-            The Gaffer could not respond. Wait a moment and send the message again.
+            {error.message && error.message !== 'Failed to fetch the chat response.'
+              ? error.message
+              : 'The Gaffer could not respond. Wait a moment and send the message again.'}
           </p>
         )}
       </div>

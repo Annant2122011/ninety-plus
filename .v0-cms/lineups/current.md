@@ -2,7 +2,9 @@
 title: Ranked XI · Winter Window
 formation: 4-3-3
 active: true
-notes: High line, high press. Rodri screens the back four while Davies and Hakimi push up as wide outlets. Works best against 4-3-3 sides that build through the middle.
+notes: High line, high press. Rodri screens the back four while Davies and
+  Hakimi push up as wide outlets. Works best against 4-3-3 sides that build
+  through the middle.
 slots:
   - player: Alisson Becker
     ovr: 92
@@ -33,12 +35,3 @@ bench:
 status: published
 ---
 
-This is the XI that carried the last ranked cycle: a holding midfielder who never leaves the screen, two eights who arrive late in the box, and a front three with 95+ pace on both wings.
-
-## How it plays
-
-Rodri sits, Pedri keeps the ball, Bellingham runs beyond the striker. Davies and Hakimi provide the width so Vinícius and Yamal can stay narrow and shoot.
-
-## Substitutions to plan
-
-Haaland comes on for Mbappé after 70 minutes if you are chasing a goal, and Messi replaces Yamal when you need a set piece or a killer pass.

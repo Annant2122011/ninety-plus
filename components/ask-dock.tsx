@@ -135,8 +135,13 @@ export function AskDock({ siteName }: { siteName: string }) {
             )}
 
             {error && (
-              <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12px] text-foreground/80">
-                The desk could not answer that just now. Check your connection and try again.
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12px] leading-relaxed text-foreground/80"
+              >
+                {error.message && error.message !== 'Failed to fetch the chat response.'
+                  ? error.message
+                  : 'The desk could not answer that just now. Check your connection and try again.'}
               </p>
             )}
           </div>
