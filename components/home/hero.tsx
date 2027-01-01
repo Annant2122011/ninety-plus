@@ -15,8 +15,8 @@ export function Hero({
   stats: { players: number; activeCodes: number; liveEvents: number }
 }) {
   return (
-    <section className="relative overflow-hidden border-b border-line">
-      <div className="absolute inset-0" aria-hidden>
+    <section className="relative isolate overflow-hidden border-b border-line">
+      <div className="absolute inset-0 -z-10" aria-hidden>
         <Image
           src="/images/hero-stadium.png"
           alt=""
@@ -25,75 +25,58 @@ export function Hero({
           sizes="100vw"
           className="object-cover object-center"
         />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,#08090c_6%,rgba(8,9,12,0.9)_36%,rgba(8,9,12,0.45)_72%,rgba(8,9,12,0.72)_100%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,9,12,0.55)_0%,transparent_32%,rgba(8,9,12,0.9)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,13,9,0.97)_0%,rgba(8,13,9,0.86)_43%,rgba(8,13,9,0.5)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(0deg,#0d100e_0%,transparent_42%)]" />
       </div>
 
-      <div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-24">
-        <div className="fade-up">
-          <p className="eyebrow inline-flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-gold" aria-hidden />
+      <div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-14 sm:py-18 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)] lg:items-center lg:py-20">
+        <div className="max-w-2xl">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold-bright">
+            <span className="size-1.5 rounded-full bg-mint" aria-hidden />
             {site.season}
           </p>
-          <h1 className="display-title mt-5 text-[42px] leading-[0.9] sm:text-6xl lg:text-[74px]">
-            The whole season,
+          <h1 className="display-title mt-5 max-w-2xl text-[42px] leading-[1.02] sm:text-6xl lg:text-[68px]">
+            Your FC Mobile season,
             <br />
-            <span className="text-gold">on one board.</span>
+            <span className="text-gold-bright">all in one place.</span>
           </h1>
-          <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-foreground/75">
-            {site.tagline} Every entry is edited from one AI studio, so the board stays current
-            between matches.
+          <p className="mt-5 max-w-xl text-[15px] leading-7 text-foreground/75 sm:text-base">
+            {site.tagline} Explore player cards, follow current events, check redeem codes and keep your squad in view.
           </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
               href="/players"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-display text-[12px] font-bold uppercase tracking-[0.14em] text-primary-foreground transition hover:brightness-110"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:brightness-105"
             >
-              Browse players
+              Explore players
               <ArrowRight className="size-4" aria-hidden />
             </Link>
             <Link
-              href="/codes"
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-background/40 px-5 font-display text-[12px] font-bold uppercase tracking-[0.14em] text-foreground/85 backdrop-blur transition hover:border-gold/60 hover:text-foreground"
+              href="/lineup"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-black/15 px-5 text-sm font-semibold text-foreground/90 backdrop-blur transition hover:border-gold/60 hover:bg-black/25"
             >
-              Active codes
+              View my squad
             </Link>
           </div>
-
-          <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-line pt-6">
+          <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/15 pt-5">
             {[
-              ['Players tracked', stats.players],
-              ['Codes live', stats.activeCodes],
-              ['Events running', stats.liveEvents],
+              ['Players', stats.players],
+              ['Active codes', stats.activeCodes],
+              ['Live events', stats.liveEvents],
             ].map(([label, value]) => (
               <div key={String(label)}>
-                <dd className="font-display text-3xl font-black leading-none text-foreground">
-                  {value}
-                </dd>
-                <dt className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  {label}
-                </dt>
+                <dd className="font-display text-3xl font-bold leading-none text-foreground sm:text-4xl">{value}</dd>
+                <dt className="mt-2 text-xs text-foreground/60">{label}</dt>
               </div>
             ))}
           </dl>
         </div>
-
-        <div className="fade-up mx-auto w-full max-w-[300px] lg:justify-self-end">
-          <div className="mb-4 flex items-center justify-between">
-            <p className="eyebrow">OVR leader</p>
-            <Link
-              href="/players"
-              className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition hover:text-gold"
-            >
-              All players
-            </Link>
+        <div className="mx-auto w-full max-w-[285px] lg:justify-self-end">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-foreground/75">Top-rated card</p>
+            <Link href="/players" className="text-xs text-foreground/60 transition hover:text-gold-bright">View database</Link>
           </div>
-          {topPlayer ? (
-            <PlayerCard player={toPlayerCard(topPlayer)} />
-          ) : (
-            <div className="panel aspect-[3/4.1] w-full" />
-          )}
+          {topPlayer ? <PlayerCard player={toPlayerCard(topPlayer)} /> : <div className="panel aspect-[3/4.1] w-full" />}
         </div>
       </div>
     </section>

@@ -1,7 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Archivo, Inter } from 'next/font/google'
-import { AskDock } from '@/components/ask-dock'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { getSiteInfo } from '@/lib/cms'
@@ -20,7 +19,7 @@ const inter = Inter({
 })
 
 const description =
-  'NINETY+ is an FC Mobile intelligence desk: player ratings, news, live events, redeem codes and the current lineup — all edited from one AI studio.'
+  'NINETY+ is an FC Mobile intelligence desk: player ratings, news, live events, redeem codes and the current lineup — managed as one clear reference hub.'
 
 export const metadata: Metadata = {
   metadataBase: process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -65,7 +64,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'dark',
-  themeColor: '#08090c',
+  themeColor: '#0d100e',
   width: 'device-width',
   initialScale: 1,
 }
@@ -83,7 +82,6 @@ export default async function RootLayout({
         <SiteHeader siteName={site.name} announcement={site.announcement} />
         <main className="flex-1">{children}</main>
         <SiteFooter site={site} />
-        <AskDock siteName={site.name} />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

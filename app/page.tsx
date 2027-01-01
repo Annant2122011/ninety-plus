@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import { AskStrip } from '@/components/home/ask-strip'
 import { HeadlineTicker } from '@/components/home/headline-ticker'
 import { Hero } from '@/components/home/hero'
 import { NextUpPanel } from '@/components/home/next-up-panel'
@@ -117,8 +116,8 @@ export default async function HomePage() {
         <section className="mt-20">
           <SectionHeading
             eyebrow="The feed"
-            title="Latest from the desk"
-            description="Patch notes, market reads, event breakdowns and guides — written from the same data as the player database."
+            title="The latest from FC Mobile"
+            description="Patch notes, market reads, event breakdowns and practical guides for building your next squad."
             action={{ href: '/news', label: 'All news' }}
           />
           <div className="mt-8 space-y-4">
@@ -204,9 +203,6 @@ export default async function HomePage() {
           </section>
         )}
 
-        <section className="mt-20 mb-4">
-          <AskStrip />
-        </section>
       </div>
     </>
   )
