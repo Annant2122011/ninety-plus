@@ -25,12 +25,12 @@ export async function getNeonCollection(collection: string): Promise<ContentRow[
   if (!sql) return null
 
   try {
-    const rows = await sql`
+    const rows = (await sql`
       SELECT slug, title, data, body
       FROM public.content_entries
       WHERE collection = ${collection} AND published = true
       ORDER BY sort_order ASC, updated_at DESC
-    `
+    `) as unknown as Array<Record<string, unknown>>
 
     return rows.map((row) => ({
       slug: String(row.slug),
@@ -52,14 +52,14 @@ export async function getNeonEntry(
   if (!sql) return undefined
 
   try {
-    const rows = await sql`
+    const rows = (await sql`
       SELECT slug, title, data, body
       FROM public.content_entries
       WHERE collection = ${collection}
         AND slug = ${slug}
         AND published = true
       LIMIT 1
-    `
+    `) as unknown as Array<Record<string, unknown>>
     const row = rows[0]
     if (!row) return null
 
