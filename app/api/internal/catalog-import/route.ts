@@ -20,12 +20,6 @@ function getImportSql() {
   return importSql
 }
 
-function isAuthorized(request: Request): boolean {
-  const expected = process.env.FCM_IMPORT_TOKEN
-  const provided = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-  return Boolean(expected && provided && provided === expected)
-}
-
 function validRecord(value: unknown): value is ImportRecord {
   if (!value || typeof value !== 'object') return false
   const row = value as Record<string, unknown>
@@ -42,11 +36,6 @@ function validRecord(value: unknown): value is ImportRecord {
     Number.isSafeInteger(data?.ovr) &&
     Number(data?.ovr) >= 1 && Number(data?.ovr) <= 150
 }
-
-export async function POST(request: Request) {
-  if (!isAuthorized(request)) {
-    return NextResponse.json({ error: 'Not found.' }, { status: 404 })
-  }
 
   const sql = getImportSql()
   if (!sql) {
