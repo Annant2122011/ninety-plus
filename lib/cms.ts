@@ -19,6 +19,13 @@ export type SiteEntry = EntryOf<'site'>
 const isPublished = (entry: { data: { status?: string } }) =>
   entry.data.status === 'published'
 
+const isFcMobileCard = (entry: PlayerEntry) => {
+  const data = entry.data as PlayerEntry['data'] & { edition?: string; gender?: string }
+  return data.status === 'published' &&
+    (data.edition === 'FC Mobile 27' || data.edition === 'fc-mobile-27') &&
+    data.gender !== "Women's Football"
+}
+
 async function getCollection<K extends CollectionKey>(collection: K): Promise<EntryOf<K>[]> {
   const neonEntries = await getNeonCollection(collection)
   if (neonEntries !== null) return neonEntries as unknown as EntryOf<K>[]
@@ -46,7 +53,7 @@ export type SiteInfo = {
 const fallbackSite: SiteInfo = {
   name: 'NINETY+',
   tagline: 'An independent FC Mobile database and community desk.',
-  season: 'FC Mobile',
+  season: 'FC Mobile 27',
 }
 
 export async function getSiteInfo(): Promise<SiteInfo> {
@@ -84,7 +91,8 @@ export type PlayerPageFilters = {
   pageSize?: number
   search?: string
   positionGroup?: string
-  gender?: string
+  minOvr?: number
+  program?: string
   sort?: string
 }
 
@@ -92,24 +100,32 @@ export async function getPlayerPage(filters: PlayerPageFilters = {}): Promise<{ 
   const remote = await getNeonPlayersPage(filters)
   if (remote !== null) return { players: remote.items as unknown as PlayerEntry[], total: remote.total }
 
-  const all = (await getCollection('players')).filter(isPublished)
+  const all = (await getCollection('players')).filter(isFcMobileCard)
   const needle = (filters.search ?? '').trim().toLowerCase()
   const group = filters.positionGroup ?? 'All'
-  const gender = filters.gender ?? 'All'
+  const minOvr = Math.max(0, Math.floor(filters.minOvr ?? 0))
+  const program = (filters.program ?? '').trim().toLowerCase()
   const sort = filters.sort ?? 'ovr'
   const matched = all
     .filter((player) => {
       const positions: Record<string, string[]> = {
-        Attack: ['ST', 'LW', 'RW'],
+        Attack: ['ST', 'CF', 'LF', 'RF', 'LW', 'RW'],
         Midfield: ['CAM', 'CM', 'CDM', 'LM', 'RM'],
-        Defence: ['LB', 'CB', 'RB'],
+        Defence: ['LB', 'CB', 'RB', 'LWB', 'RWB'],
         Keeper: ['GK'],
       }
       if (group !== 'All' && !positions[group]?.includes(player.data.position)) return false
-      const playerGender = (player.data as unknown as Record<string, unknown>).gender
-      if (gender === 'Men' && playerGender !== "Men's Football") return false
-      if (gender === 'Women' && playerGender !== "Women's Football") return false
-      const text = [player.data.name, player.data.club, player.data.nation, player.data.position].join(' ').toLowerCase()
+      if (player.data.ovr < minOvr) return false
+      const playerProgram = String((player.data as unknown as Record<string, unknown>).programName ?? player.data.program).toLowerCase()
+      if (program && !playerProgram.includes(program)) return false
+      const text = [
+        player.data.name,
+        player.data.club,
+        player.data.nation,
+        player.data.position,
+        player.data.program,
+        (player.data as unknown as Record<string, unknown>).programName,
+      ].join(' ').toLowerCase()
       return !needle || text.includes(needle)
     })
     .sort((a, b) => {
@@ -123,14 +139,14 @@ export async function getPlayerPage(filters: PlayerPageFilters = {}): Promise<{ 
   return { players: matched.slice((page - 1) * pageSize, page * pageSize), total }
 }
 
-export async function getPlayers(limit = 4): Promise<PlayerEntry[]> {
+export async function getPlayers(limit = 48): Promise<PlayerEntry[]> {
   return (await getPlayerPage({ page: 1, pageSize: limit })).players
 }
 
 export async function getPlayersCount(): Promise<number> {
   const remote = await getNeonPlayersCount()
   if (remote !== null) return remote
-  return (await getCollection('players')).filter(isPublished).length
+  return (await getCollection('players')).filter(isFcMobileCard).length
 }
 
 export async function getPlayerBySlug(slug: string): Promise<PlayerEntry | null> {
@@ -149,7 +165,6 @@ export async function getEventBySlug(slug: string): Promise<EventEntry | null> {
 
 /** Expiry is authoritative even when an editor forgets to update the code state. */
 export async function getCodes(): Promise<CodeEntry[]> {
-  const today = new Date().toISOString().slice(0, 10)
   const entries = (await getCollection('codes'))
     .filter(isPublished)
     .map((entry) => {

@@ -14,7 +14,6 @@ let sqlClient: ReturnType<typeof neon> | null = null
 function getSqlClient() {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) return null
-
   if (!sqlClient) sqlClient = neon(connectionString)
   return sqlClient
 }
@@ -78,7 +77,6 @@ export async function getNeonEntry(
 export async function checkNeonConnection(): Promise<boolean> {
   const sql = getSqlClient()
   if (!sql) return false
-
   try {
     await sql`SELECT 1 AS ok`
     return true
@@ -88,13 +86,13 @@ export async function checkNeonConnection(): Promise<boolean> {
   }
 }
 
-
 export type NeonPlayerFilters = {
   page?: number
   pageSize?: number
   search?: string
   positionGroup?: string
-  gender?: string
+  minOvr?: number
+  program?: string
   sort?: string
 }
 
@@ -108,7 +106,8 @@ export async function getNeonPlayersPage(filters: NeonPlayerFilters = {}): Promi
   const searchText = (filters.search ?? '').trim().toLowerCase()
   const search = `%${searchText}%`
   const positionGroup = filters.positionGroup ?? 'All'
-  const gender = filters.gender ?? 'All'
+  const minOvr = Math.max(0, Math.min(150, Math.floor(filters.minOvr ?? 0)))
+  const program = (filters.program ?? '').trim().toLowerCase()
   const sort = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical'].includes(filters.sort ?? '')
     ? filters.sort!
     : 'ovr'
@@ -120,21 +119,27 @@ export async function getNeonPlayersPage(filters: NeonPlayerFilters = {}): Promi
       WHERE collection = 'players'
         AND published = true
         AND data->>'status' = 'published'
+        AND data->>'edition' = 'FC Mobile 27'
+        AND coalesce(data->>'gender', 'Men''s Football') <> 'Women''s Football'
         AND (
           ${searchText} = ''
-          OR lower(concat_ws(' ', title, data->>'club', data->>'league', data->>'nation', data->>'position')) LIKE ${search}
+          OR lower(concat_ws(' ', title, slug, data->>'club', data->>'league', data->>'nation',
+            data->>'position', data->>'program', data->>'programName', data->>'cardId')) LIKE ${search}
         )
         AND (
           ${positionGroup} = 'All'
-          OR (${positionGroup} = 'Attack' AND data->>'position' IN ('ST', 'LW', 'RW'))
+          OR (${positionGroup} = 'Attack' AND data->>'position' IN ('ST', 'CF', 'LF', 'RF', 'LW', 'RW'))
           OR (${positionGroup} = 'Midfield' AND data->>'position' IN ('CAM', 'CM', 'CDM', 'LM', 'RM'))
-          OR (${positionGroup} = 'Defence' AND data->>'position' IN ('LB', 'CB', 'RB'))
+          OR (${positionGroup} = 'Defence' AND data->>'position' IN ('LB', 'CB', 'RB', 'LWB', 'RWB'))
           OR (${positionGroup} = 'Keeper' AND data->>'position' = 'GK')
         )
         AND (
-          ${gender} = 'All'
-          OR (${gender} = 'Men' AND data->>'gender' = 'Men''s Football')
-          OR (${gender} = 'Women' AND data->>'gender' = 'Women''s Football')
+          ${minOvr} = 0
+          OR NULLIF(data->>'ovr', '')::integer >= ${minOvr}
+        )
+        AND (
+          ${program} = ''
+          OR lower(coalesce(data->>'programName', data->>'program', '')) LIKE ${`%${program}%`}
         )
       ORDER BY
         CASE WHEN ${sort} = 'ovr' THEN NULLIF(data->>'ovr', '')::integer END DESC NULLS LAST,
@@ -145,7 +150,8 @@ export async function getNeonPlayersPage(filters: NeonPlayerFilters = {}): Promi
         CASE WHEN ${sort} = 'defending' THEN NULLIF(data->>'defending', '')::integer END DESC NULLS LAST,
         CASE WHEN ${sort} = 'physical' THEN NULLIF(data->>'physical', '')::integer END DESC NULLS LAST,
         NULLIF(data->>'ovr', '')::integer DESC,
-        title ASC
+        title ASC,
+        slug ASC
       LIMIT ${pageSize} OFFSET ${offset}
     `) as unknown as Array<Record<string, unknown>>
 
@@ -172,7 +178,11 @@ export async function getNeonPlayersCount(): Promise<number | null> {
     const rows = (await sql`
       SELECT count(*)::integer AS total
       FROM public.content_entries
-      WHERE collection = 'players' AND published = true AND data->>'status' = 'published'
+      WHERE collection = 'players'
+        AND published = true
+        AND data->>'status' = 'published'
+        AND data->>'edition' = 'FC Mobile 27'
+        AND coalesce(data->>'gender', 'Men''s Football') <> 'Women''s Football'
     `) as unknown as Array<{ total: number }>
     return Number(rows[0]?.total ?? 0)
   } catch (error) {
