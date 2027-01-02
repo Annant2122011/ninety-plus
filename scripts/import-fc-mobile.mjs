@@ -261,6 +261,9 @@ async function importBatch(endpoint, token, records) {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
+      ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+        ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+        : {}),
     },
     body: JSON.stringify({ action: 'batch', records }),
   })
