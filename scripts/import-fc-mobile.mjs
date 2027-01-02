@@ -313,6 +313,16 @@ async function main() {
     const started = Date.now()
     const listing = await fetchListingPage(page)
     lastRequestAt = Date.now()
+
+    // RenderZ currently clamps page requests beyond its public listing cap to the
+    // last available page while still returning hasMore=true. Never reprocess that
+    // same final page forever: stop when the returned page number does not advance.
+    if (listing.listPage !== page) {
+      console.log(`RenderZ page ${page} resolved to ${listing.listPage}; reached the public listing boundary.`)
+      hasMore = false
+      break
+    }
+
     pageCount += 1
     listed += listing.players.length
     hasMore = Boolean(listing.hasMore)
@@ -346,7 +356,7 @@ async function main() {
     }
 
     if (page % 10 === 0 || !hasMore) {
-      console.log(`pages=${pageCount} listed=${listed} uniqueCards=${seen.size} OVR=${maxOvr}.. ${minOvr} hasMore=${hasMore} fetchMs=${Date.now() - started}`)
+      console.log(`pages=${pageCount} listed=${listed} uniqueCards=${uniqueIds.size} OVR=${maxOvr}.. ${minOvr} hasMore=${hasMore} fetchMs=${Date.now() - started}`)
     }
 
     if (doImport && seen.size >= BATCH_SIZE) {
@@ -389,7 +399,6 @@ async function main() {
       ovrDistribution: distribution,
       imageCoverage: imageStats,
       complete: !hasMore,
-    pageLimit: PAGE_LIMIT,
       startPage: START_PAGE,
       pageLimit: PAGE_LIMIT,
     }, null, 2),
