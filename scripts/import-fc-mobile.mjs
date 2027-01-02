@@ -7,7 +7,8 @@
  * footballer remain separate records. It stores image URLs, never image binaries.
  *
  * Required environment for writes:
- *   FCM_IMPORT_DATABASE_URL  Neon branch connection string (isolated staging first)
+ *   FCM_IMPORT_URL    Preview origin for the protected staging import route
+ *   FCM_IMPORT_TOKEN  Branch-scoped import authorization token
  *
  * Run from the repository root:
  *   node scripts/import-fc-mobile.mjs --dry-run
@@ -15,7 +16,6 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { neon } from '@neondatabase/serverless'
 
 const ORIGIN = 'https://renderz.app'
 const PAGE_SIZE = 24
@@ -255,41 +255,29 @@ async function fetchListingPage(page) {
   throw lastError ?? new Error(`Could not fetch RenderZ page ${page}`)
 }
 
-async function importBatch(sql, records) {
-  const payload = JSON.stringify(records)
-  const inserted = await sql`
-    INSERT INTO public.content_entries
-      (collection, slug, title, data, body, published, sort_order)
-    SELECT
-      'players',
-      incoming.slug,
-      incoming.title,
-      incoming.data,
-      NULL,
-      true,
-      incoming.sort_order
-    FROM jsonb_to_recordset(${payload}::jsonb)
-      AS incoming(slug text, title text, data jsonb, sort_order integer)
-    ON CONFLICT (collection, slug) DO UPDATE SET
-      title = EXCLUDED.title,
-      data = EXCLUDED.data,
-      body = EXCLUDED.body,
-      published = EXCLUDED.published,
-      sort_order = EXCLUDED.sort_order,
-      updated_at = now()
-    RETURNING slug
-  `
-  return { upserted: inserted.length }
+async function importBatch(endpoint, token, records) {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ action: 'batch', records }),
+  })
+  if (!response.ok) {
+    const message = await response.text()
+    throw new Error(`Import endpoint returned HTTP ${response.status}: ${message.slice(0, 500)}`)
+  }
+  return response.json()
 }
 
 async function main() {
   if (!dryRun && !doImport) throw new Error('Choose --dry-run or --import.')
-  const databaseUrl = process.env.FCM_IMPORT_DATABASE_URL || ''
-  const sql = doImport
-    ? (databaseUrl.startsWith('postgresql://') || databaseUrl.startsWith('postgres://')
-        ? neon(databaseUrl)
-        : (() => { throw new Error('FCM_IMPORT_DATABASE_URL is required for --import.') })())
-    : null
+  const endpoint = (process.env.FCM_IMPORT_URL || '').replace(/\/$/, '') + '/api/internal/catalog-import'
+  const token = process.env.FCM_IMPORT_TOKEN || ''
+  if (doImport && (!endpoint.startsWith('https://') || !token)) {
+    throw new Error('FCM_IMPORT_URL and FCM_IMPORT_TOKEN are required for --import.')
+  }
 
   let lastRequestAt = 0
   const seen = new Map()
@@ -350,7 +338,7 @@ async function main() {
       const all = [...seen.values()]
       while (all.length >= BATCH_SIZE) {
         batch = all.splice(0, BATCH_SIZE)
-        const result = await importBatch(sql, batch)
+        const result = await importBatch(endpoint, token, batch)
         upserted += Number(result.upserted ?? 0)
         for (const record of batch) seen.delete(record.data.cardId)
       }
@@ -361,7 +349,7 @@ async function main() {
   if (doImport && remaining.length) {
     for (let index = 0; index < remaining.length; index += BATCH_SIZE) {
       const chunk = remaining.slice(index, index + BATCH_SIZE)
-      const result = await importBatch(sql, chunk)
+      const result = await importBatch(endpoint, token, chunk)
       upserted += Number(result.upserted ?? 0)
     }
   }
