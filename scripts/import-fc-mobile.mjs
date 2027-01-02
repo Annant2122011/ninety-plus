@@ -6,16 +6,16 @@
  * This script keeps one row per RenderZ assetId so different cards for the same
  * footballer remain separate records. It stores image URLs, never image binaries.
  *
- * Required environment:
- *   FCM_IMPORT_URL   Preview URL ending in /api/internal/catalog-import
- *   FCM_IMPORT_TOKEN Temporary branch-scoped import token
+ * Required environment for writes:
+ *   FCM_IMPORT_DATABASE_URL  Neon branch connection string (isolated staging first)
  *
  * Run from the repository root:
  *   node scripts/import-fc-mobile.mjs --dry-run
- *   node scripts/import-fc-mobile.mjs --import --clear
+ *   node scripts/import-fc-mobile.mjs --import
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { neon } from '@neondatabase/serverless'
 
 const ORIGIN = 'https://renderz.app'
 const PAGE_SIZE = 24
@@ -28,7 +28,6 @@ const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10)
 const args = new Set(process.argv.slice(2))
 const dryRun = args.has('--dry-run')
 const doImport = args.has('--import')
-const clearBeforeImport = args.has('--clear')
 
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -255,39 +254,41 @@ async function fetchListingPage(page) {
   throw lastError ?? new Error(`Could not fetch RenderZ page ${page}`)
 }
 
-async function importBatch(endpoint, token, records) {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ action: 'batch', records }),
-  })
-  if (!response.ok) {
-    const message = await response.text()
-    throw new Error(`Import endpoint returned HTTP ${response.status}: ${message.slice(0, 500)}`)
-  }
-  return response.json()
-}
-
-async function clearImport(endpoint, token) {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'clear' }),
-  })
-  if (!response.ok) throw new Error(`Could not clear the isolated player collection: HTTP ${response.status}`)
-  return response.json()
+async function importBatch(sql, records) {
+  const payload = JSON.stringify(records)
+  const inserted = await sql`
+    INSERT INTO public.content_entries
+      (collection, slug, title, data, body, published, sort_order)
+    SELECT
+      'players',
+      incoming.slug,
+      incoming.title,
+      incoming.data,
+      NULL,
+      true,
+      incoming.sort_order
+    FROM jsonb_to_recordset(${payload}::jsonb)
+      AS incoming(slug text, title text, data jsonb, sort_order integer)
+    ON CONFLICT (collection, slug) DO UPDATE SET
+      title = EXCLUDED.title,
+      data = EXCLUDED.data,
+      body = EXCLUDED.body,
+      published = EXCLUDED.published,
+      sort_order = EXCLUDED.sort_order,
+      updated_at = now()
+    RETURNING slug
+  `
+  return { upserted: inserted.length }
 }
 
 async function main() {
   if (!dryRun && !doImport) throw new Error('Choose --dry-run or --import.')
-  const endpoint = (process.env.FCM_IMPORT_URL || '').replace(/\/$/, '') + '/api/internal/catalog-import'
-  const token = process.env.FCM_IMPORT_TOKEN || ''
-  if (doImport && (!endpoint.startsWith('https://') || !token)) {
-    throw new Error('FCM_IMPORT_URL and FCM_IMPORT_TOKEN are required for --import.')
-  }
+  const databaseUrl = process.env.FCM_IMPORT_DATABASE_URL || ''
+  const sql = doImport
+    ? (databaseUrl.startsWith('postgresql://') || databaseUrl.startsWith('postgres://')
+        ? neon(databaseUrl)
+        : (() => { throw new Error('FCM_IMPORT_DATABASE_URL is required for --import.') })())
+    : null
 
   let lastRequestAt = 0
   const seen = new Map()
@@ -301,11 +302,6 @@ async function main() {
   let hasMore = true
   let batch = []
   let upserted = 0
-
-  if (doImport && clearBeforeImport) {
-    const result = await clearImport(endpoint, token)
-    console.log(`Cleared ${result.deleted} previous player rows from the isolated target.`)
-  }
 
   for (let page = 1; page <= PAGE_LIMIT && hasMore; page += 1) {
     const waitMs = Math.max(0, REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt))
@@ -353,7 +349,7 @@ async function main() {
       const all = [...seen.values()]
       while (all.length >= BATCH_SIZE) {
         batch = all.splice(0, BATCH_SIZE)
-        const result = await importBatch(endpoint, token, batch)
+        const result = await importBatch(sql, batch)
         upserted += Number(result.upserted ?? 0)
         for (const record of batch) seen.delete(record.data.cardId)
       }
@@ -366,7 +362,7 @@ async function main() {
   if (doImport && remaining.length) {
     for (let index = 0; index < remaining.length; index += BATCH_SIZE) {
       const chunk = remaining.slice(index, index + BATCH_SIZE)
-      const result = await importBatch(endpoint, token, chunk)
+      const result = await importBatch(sql, chunk)
       upserted += Number(result.upserted ?? 0)
     }
   }
