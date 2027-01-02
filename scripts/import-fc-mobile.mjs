@@ -20,6 +20,9 @@ import { join } from 'node:path'
 const ORIGIN = 'https://renderz.app'
 const PAGE_SIZE = 24
 const MAX_PAGES = 2_000
+const FETCH_TIMEOUT_MS = 20_000
+const requestedStartPage = Number(process.argv.find((arg) => arg.startsWith('--start-page='))?.split('=')[1])
+const START_PAGE = Number.isSafeInteger(requestedStartPage) && requestedStartPage > 0 ? Math.min(requestedStartPage, MAX_PAGES) : 1
 const requestedPages = Number(process.argv.find((arg) => arg.startsWith('--pages='))?.split('=')[1])
 const PAGE_LIMIT = Number.isSafeInteger(requestedPages) && requestedPages > 0 ? Math.min(requestedPages, MAX_PAGES) : MAX_PAGES
 const REQUEST_INTERVAL_MS = 1_050
@@ -231,26 +234,43 @@ async function fetchListingPage(page) {
   const url = `${ORIGIN}/players/__data.json?page=${page}`
   let lastError
   for (let attempt = 1; attempt <= 6; attempt += 1) {
-    const response = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        'Accept-Language': 'en-US,en;q=0.9',
-        Referer: `${ORIGIN}/players`,
-        'User-Agent': 'Mozilla/5.0 (compatible; NINETYplusCatalog/1.0; +https://renderz.app/players)',
-      },
-      cache: 'no-store',
-    })
-    if (response.status === 429 || response.status >= 500) {
-      const retryAfter = Number(response.headers.get('retry-after'))
-      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000 + 1500
-        : Math.min(60_000, attempt * 5_000)
-      await new Promise((resolve) => setTimeout(resolve, waitMs))
-      lastError = new Error(`RenderZ returned HTTP ${response.status} for page ${page}`)
-      continue
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+    try {
+      const response = await fetch(url, {
+        headers: {
+          Accept: 'application/json',
+          'Accept-Language': 'en-US,en;q=0.9',
+          Referer: `${ORIGIN}/players`,
+          'User-Agent': 'Mozilla/5.0 (compatible; NINETYplusCatalog/1.0; +https://renderz.app/players)',
+        },
+        cache: 'no-store',
+        signal: controller.signal,
+      })
+      if (response.status === 429 || response.status >= 500) {
+        const retryAfter = Number(response.headers.get('retry-after'))
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter * 1000 + 1500
+          : Math.min(60_000, attempt * 5_000)
+        lastError = new Error(`RenderZ returned HTTP ${response.status} for page ${page}`)
+        console.warn(`Retryable RenderZ response on page ${page} (attempt ${attempt}/6): ${response.status}; waiting ${Math.round(waitMs / 1000)}s`)
+        await new Promise((resolve) => setTimeout(resolve, waitMs))
+        continue
+      }
+      if (!response.ok) {
+        throw new Error(`RenderZ returned non-retryable HTTP ${response.status} for page ${page}`)
+      }
+      return extractListingPage(await response.json())
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (message.includes('non-retryable HTTP')) throw error
+      lastError = error instanceof Error ? error : new Error(message)
+      const waitMs = Math.min(30_000, attempt * 3_000)
+      console.warn(`RenderZ fetch error on page ${page} (attempt ${attempt}/6): ${message}; retrying in ${Math.round(waitMs / 1000)}s`)
+      if (attempt < 6) await new Promise((resolve) => setTimeout(resolve, waitMs))
+    } finally {
+      clearTimeout(timeout)
     }
-    if (!response.ok) throw new Error(`RenderZ returned HTTP ${response.status} for page ${page}`)
-    return extractListingPage(await response.json())
   }
   throw lastError ?? new Error(`Could not fetch RenderZ page ${page}`)
 }
@@ -295,7 +315,7 @@ async function main() {
   let batch = []
   let upserted = 0
 
-  for (let page = 1; page <= PAGE_LIMIT && hasMore; page += 1) {
+  for (let page = START_PAGE; page <= PAGE_LIMIT && hasMore; page += 1) {
     const waitMs = Math.max(0, REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt))
     if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs))
     const started = Date.now()
@@ -378,6 +398,7 @@ async function main() {
       imageCoverage: imageStats,
       complete: !hasMore,
     pageLimit: PAGE_LIMIT,
+      startPage: START_PAGE,
       pageLimit: PAGE_LIMIT,
     }, null, 2),
   )
