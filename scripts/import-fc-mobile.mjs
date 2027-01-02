@@ -28,6 +28,7 @@ const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10)
 const args = new Set(process.argv.slice(2))
 const dryRun = args.has('--dry-run')
 const doImport = args.has('--import')
+const allowPartial = args.has('--allow-partial')
 
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -356,8 +357,6 @@ async function main() {
     }
   }
 
-  if (hasMore && doImport) throw new Error(`Reached PAGE_LIMIT=${PAGE_LIMIT}; refusing to call the import complete.`)
-
   const remaining = [...seen.values()]
   if (doImport && remaining.length) {
     for (let index = 0; index < remaining.length; index += BATCH_SIZE) {
@@ -365,6 +364,10 @@ async function main() {
       const result = await importBatch(sql, chunk)
       upserted += Number(result.upserted ?? 0)
     }
+  }
+
+  if (hasMore && doImport && !allowPartial) {
+    throw new Error(`Reached PAGE_LIMIT=${PAGE_LIMIT}; records fetched so far were committed, but the catalogue is not complete.`)
   }
 
   const records = doImport ? [] : [...seen.values()]
