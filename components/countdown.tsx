@@ -26,25 +26,15 @@ export function Countdown({ target }: { target: string }) {
   }, [target])
 
   const cells: Array<[string, number | undefined]> = [
-    ['Days', remaining?.days],
-    ['Hours', remaining?.hours],
-    ['Min', remaining?.minutes],
-    ['Sec', remaining?.seconds],
+    ['Days', remaining?.days], ['Hours', remaining?.hours], ['Min', remaining?.minutes], ['Sec', remaining?.seconds],
   ]
 
   return (
-    <div className="grid grid-cols-4 gap-2" role="timer" aria-live="off">
+    <div className="grid grid-cols-4 gap-1.5" role="timer" aria-live="off">
       {cells.map(([label, value]) => (
-        <div
-          key={label}
-          className="rounded-xl border border-line bg-background/60 py-2.5 text-center"
-        >
-          <div className="font-display text-2xl font-black leading-none text-foreground">
-            {value === undefined ? '--' : String(value).padStart(2, '0')}
-          </div>
-          <div className="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            {label}
-          </div>
+        <div key={label} className="rounded-xl border border-white/[.08] bg-black/15 px-2 py-2.5 text-center">
+          <div className="font-mono text-xl font-medium leading-none tracking-[-.05em] text-foreground">{value === undefined ? '--' : String(value).padStart(2, '0')}</div>
+          <div className="mt-1.5 text-[8px] font-semibold uppercase tracking-[.16em] text-muted-foreground">{label}</div>
         </div>
       ))}
     </div>

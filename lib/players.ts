@@ -5,12 +5,23 @@ export type Program = (typeof PROGRAMS)[number]
 
 export type PlayerCardData = {
   slug: string
+  playerId?: number
+  cardId?: number
   name: string
   position: string
   ovr: number
   program: string
+  programName?: string
   club: string
   nation: string
+  league: string
+  gender: string
+  portraitUrl?: string
+  cardImageUrl?: string
+  cardBackgroundUrl?: string
+  renderzUrl?: string
+  alternatePositions: string[]
+  preferredFoot?: string | null
   pace: number
   shooting: number
   passing: number
@@ -21,24 +32,64 @@ export type PlayerCardData = {
   weakFoot: number
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+function asNumber(value: unknown): number | undefined {
+  const parsed = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export function toPlayerCard(entry: PlayerEntry): PlayerCardData {
-  const { data } = entry
+  const data = entry.data as unknown as Record<string, unknown>
+  const images = asRecord(data.cardImages)
+  const cardId = asNumber(data.cardId)
+  const playerId = asNumber(data.playerId)
+  const cardImageUrl =
+    asString(data.cardImageUrl) ??
+    asString(images.playerCardImage) ??
+    asString(data.playerImageUrl) ??
+    asString(data.portraitUrl)
+  const cardBackgroundUrl =
+    asString(data.cardBackgroundUrl) ??
+    asString(images.playerCardBackground)
+
   return {
     slug: entry.slug,
-    name: data.name,
-    position: data.position,
-    ovr: data.ovr,
-    program: data.program,
-    club: data.club,
-    nation: data.nation,
-    pace: data.pace,
-    shooting: data.shooting,
-    passing: data.passing,
-    dribbling: data.dribbling,
-    defending: data.defending,
-    physical: data.physical,
-    skillMoves: data.skillMoves,
-    weakFoot: data.weakFoot,
+    playerId,
+    cardId,
+    name: asString(data.name) ?? entry.title,
+    position: asString(data.position) ?? 'ST',
+    ovr: asNumber(data.ovr) ?? 0,
+    program: asString(data.program) ?? 'Event',
+    programName: asString(data.programName),
+    club: asString(data.club) ?? 'Club not listed',
+    nation: asString(data.nation) ?? 'Nation not listed',
+    league: asString(data.league) ?? '',
+    gender: asString(data.gender) ?? "Men's Football",
+    portraitUrl: cardImageUrl,
+    cardImageUrl,
+    cardBackgroundUrl,
+    renderzUrl: asString(data.renderzUrl),
+    alternatePositions: Array.isArray(data.alternatePositions)
+      ? data.alternatePositions.filter((value): value is string => typeof value === 'string')
+      : [],
+    preferredFoot: asString(data.preferredFoot) ?? null,
+    pace: asNumber(data.pace) ?? 1,
+    shooting: asNumber(data.shooting) ?? 1,
+    passing: asNumber(data.passing) ?? 1,
+    dribbling: asNumber(data.dribbling) ?? 1,
+    defending: asNumber(data.defending) ?? 1,
+    physical: asNumber(data.physical) ?? 1,
+    skillMoves: asNumber(data.skillMoves) ?? 3,
+    weakFoot: asNumber(data.weakFoot) ?? 3,
   }
 }
 
@@ -75,40 +126,9 @@ export function statLabels(position: string): Record<StatKey, string> {
   return position === 'GK' ? KEEPER_LABELS : OUTFIELD_LABELS
 }
 
-export const PROGRAM_STYLES: Record<Program, { frame: string; badge: string }> = {
-  TOTY: {
-    frame: 'from-[#ffe9a8] via-[#f2b441] to-[#8c5a13]',
-    badge: 'bg-[#1a1206] text-[#ffe08a]',
-  },
-  TOTS: {
-    frame: 'from-[#f6d27a] via-[#d89b2e] to-[#6e4a11]',
-    badge: 'bg-[#1c1408] text-[#f6d27a]',
-  },
-  Icon: {
-    frame: 'from-[#f3e3c0] via-[#c9a15b] to-[#6b4e22]',
-    badge: 'bg-[#1b1608] text-[#f3e3c0]',
-  },
-  Hero: {
-    frame: 'from-[#f0c56b] via-[#b87a2a] to-[#5a3a14]',
-    badge: 'bg-[#1a1109] text-[#f0c56b]',
-  },
-  Rare: {
-    frame: 'from-[#e9bc5c] via-[#b77f25] to-[#5c3d10]',
-    badge: 'bg-[#1a1208] text-[#e9bc5c]',
-  },
-  Gold: {
-    frame: 'from-[#d9c08a] via-[#9c7c3d] to-[#4a3a1c]',
-    badge: 'bg-[#161206] text-[#d9c08a]',
-  },
-  Event: {
-    frame: 'from-[#a9f0dc] via-[#3fbf9a] to-[#14553f]',
-    badge: 'bg-[#061712] text-[#9fe8d2]',
-  },
-}
-
 export function formatDate(date?: string): string {
   if (!date) return ''
-  const parsed = new Date(`${date}T00:00:00Z`)
+  const parsed = new Date(date)
   if (Number.isNaN(parsed.getTime())) return date
   return parsed.toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -120,7 +140,7 @@ export function formatDate(date?: string): string {
 
 export function formatShortDate(date?: string): string {
   if (!date) return ''
-  const parsed = new Date(`${date}T00:00:00Z`)
+  const parsed = new Date(date)
   if (Number.isNaN(parsed.getTime())) return date
   return parsed.toLocaleDateString('en-GB', {
     day: 'numeric',

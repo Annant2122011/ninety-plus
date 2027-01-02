@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 
 export function SectionHeading({
   eyebrow,
@@ -13,21 +13,15 @@ export function SectionHeading({
   action?: { href: string; label: string }
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-5">
       <div className="max-w-2xl">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h2 className="display-title mt-2 text-[30px] sm:text-4xl">{title}</h2>
-        {description && (
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{description}</p>
-        )}
+        <h2 className="display-title mt-3 text-[2rem] sm:text-[2.7rem]">{title}</h2>
+        {description && <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>}
       </div>
       {action && (
-        <Link
-          href={action.href}
-          className="group inline-flex items-center gap-1.5 font-display text-[12px] font-bold uppercase tracking-[0.14em] text-gold transition hover:text-gold-bright"
-        >
-          {action.label}
-          <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+        <Link href={action.href} className="button-ghost min-h-10 px-4 text-xs">
+          {action.label}<ArrowUpRight className="size-3.5" />
         </Link>
       )}
     </div>

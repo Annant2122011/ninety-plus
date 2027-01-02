@@ -1,9 +1,9 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Archivo, Inter } from 'next/font/google'
-import { AskDock } from '@/components/ask-dock'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
+import { ToastProvider } from '@/components/toast-provider'
 import { getSiteInfo } from '@/lib/cms'
 import './globals.css'
 
@@ -20,14 +20,19 @@ const inter = Inter({
 })
 
 const description =
-  'NINETY+ is an FC Mobile intelligence desk: player ratings, news, live events, redeem codes and the current lineup — all edited from one AI studio.'
+  'NINETY+ is an independent FC Mobile index for player ratings, updates, live events, redeem codes and squad building.'
 
 export const metadata: Metadata = {
-  metadataBase: process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
-    : undefined,
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ??
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : process.env.VERCEL_URL
+          ? `https://${process.env.VERCEL_URL}`
+          : 'http://localhost:3000'),
+  ),
   title: {
-    default: 'NINETY+ · FC Mobile stats, news, events and redeem codes',
+    default: 'NINETY+ · FC Mobile index',
     template: '%s · NINETY+',
   },
   description,
@@ -35,21 +40,21 @@ export const metadata: Metadata = {
   keywords: [
     'FC Mobile',
     'EA FC Mobile',
+    'FC Mobile player database',
     'FC Mobile stats',
     'FC Mobile redeem codes',
     'FC Mobile events',
-    'player ratings',
-    'FC Mobile lineup',
+    'FC Mobile squad builder',
   ],
   openGraph: {
     type: 'website',
-    title: 'NINETY+ · FC Mobile intelligence desk',
+    title: 'NINETY+ · The FC Mobile index',
     description,
-    images: [{ url: '/images/hero-stadium.png', width: 1200, height: 630, alt: '' }],
+    images: [{ url: '/images/hero-stadium.png', width: 1200, height: 630, alt: 'Football stadium at night' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'NINETY+ · FC Mobile intelligence desk',
+    title: 'NINETY+ · The FC Mobile index',
     description,
     images: ['/images/hero-stadium.png'],
   },
@@ -63,27 +68,28 @@ export const metadata: Metadata = {
   },
 }
 
+export const revalidate = 300
+
 export const viewport: Viewport = {
   colorScheme: 'dark',
-  themeColor: '#08090c',
+  themeColor: '#080a08',
   width: 'device-width',
   initialScale: 1,
 }
 
 export default async function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   const site = await getSiteInfo()
 
   return (
     <html lang="en" className={`${archivo.variable} ${inter.variable} bg-background`}>
       <body className="flex min-h-dvh flex-col font-sans">
-        <SiteHeader siteName={site.name} announcement={site.announcement} />
-        <main className="flex-1">{children}</main>
-        <SiteFooter site={site} />
-        <AskDock siteName={site.name} />
+        <ToastProvider>
+          <SiteHeader siteName={site.name} announcement={site.announcement} />
+          <main className="flex-1">{children}</main>
+          <SiteFooter site={site} />
+        </ToastProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
