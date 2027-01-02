@@ -1,6 +1,6 @@
 import { createCms } from 'v0-cms'
 import config from '@/v0-cms.config'
-import { getNeonCollection, getNeonEntry } from '@/lib/neon-content'
+import { getNeonCollection, getNeonEntry, getNeonPlayersPage, getNeonPlayersCount } from '@/lib/neon-content'
 
 export const cms = createCms({ config })
 
@@ -79,10 +79,58 @@ export async function getNewsBySlug(slug: string): Promise<NewsEntry | null> {
   return entry && isPublished(entry) ? entry : null
 }
 
-export async function getPlayers(): Promise<PlayerEntry[]> {
-  return (await getCollection('players'))
-    .filter(isPublished)
-    .sort((a, b) => b.data.ovr - a.data.ovr || a.data.name.localeCompare(b.data.name))
+export type PlayerPageFilters = {
+  page?: number
+  pageSize?: number
+  search?: string
+  positionGroup?: string
+  gender?: string
+  sort?: string
+}
+
+export async function getPlayerPage(filters: PlayerPageFilters = {}): Promise<{ players: PlayerEntry[]; total: number }> {
+  const remote = await getNeonPlayersPage(filters)
+  if (remote !== null) return { players: remote.items as unknown as PlayerEntry[], total: remote.total }
+
+  const all = (await getCollection('players')).filter(isPublished)
+  const needle = (filters.search ?? '').trim().toLowerCase()
+  const group = filters.positionGroup ?? 'All'
+  const gender = filters.gender ?? 'All'
+  const sort = filters.sort ?? 'ovr'
+  const matched = all
+    .filter((player) => {
+      const positions: Record<string, string[]> = {
+        Attack: ['ST', 'LW', 'RW'],
+        Midfield: ['CAM', 'CM', 'CDM', 'LM', 'RM'],
+        Defence: ['LB', 'CB', 'RB'],
+        Keeper: ['GK'],
+      }
+      if (group !== 'All' && !positions[group]?.includes(player.data.position)) return false
+      const playerGender = (player.data as unknown as Record<string, unknown>).gender
+      if (gender === 'Men' && playerGender !== "Men's Football") return false
+      if (gender === 'Women' && playerGender !== "Women's Football") return false
+      const text = [player.data.name, player.data.club, player.data.nation, player.data.position].join(' ').toLowerCase()
+      return !needle || text.includes(needle)
+    })
+    .sort((a, b) => {
+      const av = Number((a.data as unknown as Record<string, unknown>)[sort] ?? a.data.ovr)
+      const bv = Number((b.data as unknown as Record<string, unknown>)[sort] ?? b.data.ovr)
+      return bv - av || a.data.name.localeCompare(b.data.name)
+    })
+  const total = matched.length
+  const page = Math.max(1, filters.page ?? 1)
+  const pageSize = Math.min(48, Math.max(1, filters.pageSize ?? 48))
+  return { players: matched.slice((page - 1) * pageSize, page * pageSize), total }
+}
+
+export async function getPlayers(limit = 4): Promise<PlayerEntry[]> {
+  return (await getPlayerPage({ page: 1, pageSize: limit })).players
+}
+
+export async function getPlayersCount(): Promise<number> {
+  const remote = await getNeonPlayersCount()
+  if (remote !== null) return remote
+  return (await getCollection('players')).filter(isPublished).length
 }
 
 export async function getPlayerBySlug(slug: string): Promise<PlayerEntry | null> {

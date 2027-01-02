@@ -87,3 +87,96 @@ export async function checkNeonConnection(): Promise<boolean> {
     return false
   }
 }
+
+
+export type NeonPlayerFilters = {
+  page?: number
+  pageSize?: number
+  search?: string
+  positionGroup?: string
+  gender?: string
+  sort?: string
+}
+
+export async function getNeonPlayersPage(filters: NeonPlayerFilters = {}): Promise<{ items: ContentRow[]; total: number } | null> {
+  const sql = getSqlClient()
+  if (!sql) return null
+
+  const page = Math.max(1, Math.floor(filters.page ?? 1))
+  const pageSize = Math.min(48, Math.max(1, Math.floor(filters.pageSize ?? 48)))
+  const offset = (page - 1) * pageSize
+  const searchText = (filters.search ?? '').trim().toLowerCase()
+  const search = `%${searchText}%`
+  const positionGroup = filters.positionGroup ?? 'All'
+  const gender = filters.gender ?? 'All'
+  const sort = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical'].includes(filters.sort ?? '')
+    ? filters.sort!
+    : 'ovr'
+
+  try {
+    const rows = (await sql`
+      SELECT slug, title, data, body, COUNT(*) OVER() AS total_count
+      FROM public.content_entries
+      WHERE collection = 'players'
+        AND published = true
+        AND data->>'status' = 'published'
+        AND (
+          ${searchText} = ''
+          OR lower(concat_ws(' ', title, data->>'club', data->>'league', data->>'nation', data->>'position')) LIKE ${search}
+        )
+        AND (
+          ${positionGroup} = 'All'
+          OR (${positionGroup} = 'Attack' AND data->>'position' IN ('ST', 'LW', 'RW'))
+          OR (${positionGroup} = 'Midfield' AND data->>'position' IN ('CAM', 'CM', 'CDM', 'LM', 'RM'))
+          OR (${positionGroup} = 'Defence' AND data->>'position' IN ('LB', 'CB', 'RB'))
+          OR (${positionGroup} = 'Keeper' AND data->>'position' = 'GK')
+        )
+        AND (
+          ${gender} = 'All'
+          OR (${gender} = 'Men' AND data->>'gender' = 'Men''s Football')
+          OR (${gender} = 'Women' AND data->>'gender' = 'Women''s Football')
+        )
+      ORDER BY
+        CASE WHEN ${sort} = 'ovr' THEN NULLIF(data->>'ovr', '')::integer END DESC NULLS LAST,
+        CASE WHEN ${sort} = 'pace' THEN NULLIF(data->>'pace', '')::integer END DESC NULLS LAST,
+        CASE WHEN ${sort} = 'shooting' THEN NULLIF(data->>'shooting', '')::integer END DESC NULLS LAST,
+        CASE WHEN ${sort} = 'passing' THEN NULLIF(data->>'passing', '')::integer END DESC NULLS LAST,
+        CASE WHEN ${sort} = 'dribbling' THEN NULLIF(data->>'dribbling', '')::integer END DESC NULLS LAST,
+        CASE WHEN ${sort} = 'defending' THEN NULLIF(data->>'defending', '')::integer END DESC NULLS LAST,
+        CASE WHEN ${sort} = 'physical' THEN NULLIF(data->>'physical', '')::integer END DESC NULLS LAST,
+        NULLIF(data->>'ovr', '')::integer DESC,
+        title ASC
+      LIMIT ${pageSize} OFFSET ${offset}
+    `) as unknown as Array<Record<string, unknown>>
+
+    const total = rows.length ? Number(rows[0].total_count ?? 0) : 0
+    return {
+      items: rows.map((row) => ({
+        slug: String(row.slug),
+        title: String(row.title),
+        data: row.data as Record<string, unknown>,
+        body: typeof row.body === 'string' ? row.body : null,
+      })),
+      total,
+    }
+  } catch (error) {
+    console.error('[ninety-plus] Neon player search failed:', error)
+    return null
+  }
+}
+
+export async function getNeonPlayersCount(): Promise<number | null> {
+  const sql = getSqlClient()
+  if (!sql) return null
+  try {
+    const rows = (await sql`
+      SELECT count(*)::integer AS total
+      FROM public.content_entries
+      WHERE collection = 'players' AND published = true AND data->>'status' = 'published'
+    `) as unknown as Array<{ total: number }>
+    return Number(rows[0]?.total ?? 0)
+  } catch (error) {
+    console.error('[ninety-plus] Neon player count failed:', error)
+    return null
+  }
+}

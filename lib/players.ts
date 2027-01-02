@@ -5,12 +5,18 @@ export type Program = (typeof PROGRAMS)[number]
 
 export type PlayerCardData = {
   slug: string
+  playerId?: number
   name: string
   position: string
   ovr: number
   program: string
   club: string
   nation: string
+  league: string
+  gender: string
+  portraitUrl?: string
+  alternatePositions: string[]
+  preferredFoot?: string | null
   pace: number
   shooting: number
   passing: number
@@ -22,15 +28,21 @@ export type PlayerCardData = {
 }
 
 export function toPlayerCard(entry: PlayerEntry): PlayerCardData {
-  const { data } = entry
+  const data = entry.data
   return {
     slug: entry.slug,
+    playerId: data.playerId,
     name: data.name,
     position: data.position,
     ovr: data.ovr,
     program: data.program,
     club: data.club,
     nation: data.nation,
+    league: data.league ?? '',
+    gender: data.gender ?? '',
+    portraitUrl: data.portraitUrl ?? (data.playerId ? `https://media.eafc27.wiki/heads/${data.playerId}.webp` : undefined),
+    alternatePositions: data.alternatePositions ?? [],
+    preferredFoot: data.preferredFoot ?? null,
     pace: data.pace,
     shooting: data.shooting,
     passing: data.passing,
@@ -76,6 +88,10 @@ export function statLabels(position: string): Record<StatKey, string> {
 }
 
 export const PROGRAM_STYLES: Record<Program, { frame: string; badge: string }> = {
+  Base: {
+    frame: 'from-[#d9e4d8] via-[#8b9c8a] to-[#39463b]',
+    badge: 'bg-[#111a12] text-[#dce9d9]',
+  },
   TOTY: {
     frame: 'from-[#ffe9a8] via-[#f2b441] to-[#8c5a13]',
     badge: 'bg-[#1a1206] text-[#ffe08a]',
