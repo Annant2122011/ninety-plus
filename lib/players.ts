@@ -55,6 +55,7 @@ export function toPlayerCard(entry: PlayerEntry): PlayerCardData {
   const cardImageUrl =
     asString(data.cardImageUrl) ??
     asString(images.playerCardImage) ??
+    asString(data.playerImageUrl) ??
     asString(data.portraitUrl)
   const cardBackgroundUrl =
     asString(data.cardBackgroundUrl) ??

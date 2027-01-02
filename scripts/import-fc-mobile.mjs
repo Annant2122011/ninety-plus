@@ -218,7 +218,9 @@ function toImportRecord(raw) {
   }
 
   return {
-    slug: `fcm-${cardId}-${cardSlug}`,
+    // Card ID, not footballer ID or name, is the stable FC Mobile card identity.
+    // This deliberately matches the existing fcm-${cardId} rows and upserts them.
+    slug: `fcm-${cardId}`,
     title: name,
     data,
     sort_order: -(ovr * 100_000) + cardId,

@@ -31,7 +31,7 @@ function validRecord(value: unknown): value is ImportRecord {
   const row = value as Record<string, unknown>
   const data = row.data as Record<string, unknown> | undefined
   return typeof row.slug === 'string' &&
-    /^fcm-[a-z0-9-]{4,100}$/.test(row.slug) &&
+    /^fcm-\d{4,12}$/.test(row.slug) &&
     typeof row.title === 'string' && row.title.trim().length > 0 &&
     Number.isSafeInteger(row.sort_order) &&
     Boolean(data) &&
