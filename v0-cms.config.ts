@@ -51,7 +51,9 @@ export default defineConfig({
         cardId: z.number().int().positive().optional(),
         alternatePositions: z.array(z.string()).default([]),
         league: z.string().optional(),
-        gender: z.literal("Men's Football"),
+        // Accept historical CMS records during parsing; getPlayerPage/getPlayerBySlug
+        // explicitly require Men's Football and FC Mobile 27 before serving a card.
+        gender: z.string().optional(),
         preferredFoot: z.enum(['Left', 'Right']).optional(),
         heightCm: z.number().nullable().optional(),
         weightKg: z.number().nullable().optional(),
