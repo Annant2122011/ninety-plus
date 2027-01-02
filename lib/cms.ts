@@ -23,7 +23,7 @@ const isFcMobileCard = (entry: PlayerEntry) => {
   const data = entry.data as unknown as Record<string, unknown>
   return data.status === 'published' &&
     (data.edition === 'FC Mobile 27' || data.edition === 'fc-mobile-27') &&
-    data.gender !== "Women's Football"
+    data.gender === "Men's Football"
 }
 
 async function getCollection<K extends CollectionKey>(collection: K): Promise<EntryOf<K>[]> {

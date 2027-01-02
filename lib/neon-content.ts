@@ -120,7 +120,7 @@ export async function getNeonPlayersPage(filters: NeonPlayerFilters = {}): Promi
         AND published = true
         AND data->>'status' = 'published'
         AND data->>'edition' = 'FC Mobile 27'
-        AND coalesce(data->>'gender', 'Men''s Football') <> 'Women''s Football'
+        AND data->>'gender' = 'Men''s Football'
         AND (
           ${searchText} = ''
           OR lower(concat_ws(' ', title, slug, data->>'club', data->>'league', data->>'nation',
@@ -182,7 +182,7 @@ export async function getNeonPlayersCount(): Promise<number | null> {
         AND published = true
         AND data->>'status' = 'published'
         AND data->>'edition' = 'FC Mobile 27'
-        AND coalesce(data->>'gender', 'Men''s Football') <> 'Women''s Football'
+        AND data->>'gender' = 'Men''s Football'
     `) as unknown as Array<{ total: number }>
     return Number(rows[0]?.total ?? 0)
   } catch (error) {

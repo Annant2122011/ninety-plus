@@ -51,7 +51,7 @@ export default defineConfig({
         cardId: z.number().int().positive().optional(),
         alternatePositions: z.array(z.string()).default([]),
         league: z.string().optional(),
-        gender: z.literal("Men's Football").optional(),
+        gender: z.literal("Men's Football"),
         preferredFoot: z.enum(['Left', 'Right']).optional(),
         heightCm: z.number().nullable().optional(),
         weightKg: z.number().nullable().optional(),
