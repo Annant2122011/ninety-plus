@@ -41,7 +41,7 @@ function validRecord(value: unknown): value is ImportRecord {
 // Vercel Deployment Protection is the access boundary during this temporary import.
 function isAuthorized(request: Request): boolean {
   const expected = process.env.FCM_IMPORT_TEMP_TOKEN
-  const provided = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '')
+  const provided = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
   return Boolean(expected && provided && provided === expected)
 }
 
