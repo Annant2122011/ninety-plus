@@ -11,13 +11,30 @@ type ImportRecord = {
   sort_order: number
 }
 
-let importSql: ReturnType<typeof neon> | null = null
+type PromotionRow = {
+  slug: string
+  title: string
+  data: Record<string, unknown>
+  body: string | null
+  published: boolean
+  sort_order: number
+}
 
-function getImportSql() {
+let stagingSql: ReturnType<typeof neon> | null = null
+let productionSql: ReturnType<typeof neon> | null = null
+
+function getStagingSql() {
   const url = process.env.FCM_IMPORT_DATABASE_URL
   if (!url) return null
-  if (!importSql) importSql = neon(url)
-  return importSql
+  if (!stagingSql) stagingSql = neon(url)
+  return stagingSql
+}
+
+function getProductionSql() {
+  const url = process.env.FCM_IMPORT_PROD_DATABASE_URL
+  if (!url) return null
+  if (!productionSql) productionSql = neon(url)
+  return productionSql
 }
 
 function validRecord(value: unknown): value is ImportRecord {
@@ -37,16 +54,81 @@ function validRecord(value: unknown): value is ImportRecord {
     Number(data?.ovr) >= 1 && Number(data?.ovr) <= 150
 }
 
-// This route exists only on the protected feature-branch preview deployment.
-// Vercel Deployment Protection is the access boundary during this temporary import.
 export async function POST(request: Request) {
-  const sql = getImportSql()
-  if (!sql) {
-    return NextResponse.json({ error: 'The isolated import database is not configured.' }, { status: 503 })
+  const staging = getStagingSql()
+  if (!staging) {
+    return NextResponse.json({ error: 'The isolated staging database is not configured.' }, { status: 503 })
   }
 
   try {
-    const body = await request.json() as { action?: string; records?: unknown[] }
+    const body = await request.json() as {
+      action?: string
+      records?: unknown[]
+      offset?: number
+      limit?: number
+    }
+
+    if (body.action === 'promote') {
+      const target = getProductionSql()
+      if (!target) {
+        return NextResponse.json({ error: 'The production promotion target is not configured.' }, { status: 503 })
+      }
+
+      const offset = Number(body.offset ?? 0)
+      const limit = Number(body.limit ?? 100)
+      if (!Number.isSafeInteger(offset) || offset < 0 ||
+        !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        return NextResponse.json({ error: 'Invalid promotion batch range.' }, { status: 400 })
+      }
+
+      const sourceRows = await staging`
+        SELECT slug, title, data, body, published, sort_order
+        FROM public.content_entries
+        WHERE collection = 'players'
+          AND published = true
+          AND data->>'status' = 'published'
+          AND data->>'edition' = 'FC Mobile 27'
+          AND data->>'gender' = 'Men''s Football'
+        ORDER BY slug ASC
+        LIMIT ${limit} OFFSET ${offset}
+      ` as unknown as PromotionRow[]
+
+      if (sourceRows.length === 0) {
+        return NextResponse.json({ offset, read: 0, upserted: 0, complete: true })
+      }
+
+      const payload = JSON.stringify(sourceRows)
+      const promoted = await target`
+        INSERT INTO public.content_entries
+          (collection, slug, title, data, body, published, sort_order)
+        SELECT
+          'players',
+          incoming.slug,
+          incoming.title,
+          incoming.data,
+          incoming.body,
+          true,
+          incoming.sort_order
+        FROM jsonb_to_recordset(${payload}::jsonb)
+          AS incoming(slug text, title text, data jsonb, body text, published boolean, sort_order integer)
+        ON CONFLICT (collection, slug) DO UPDATE SET
+          title = EXCLUDED.title,
+          data = EXCLUDED.data,
+          body = EXCLUDED.body,
+          published = EXCLUDED.published,
+          sort_order = EXCLUDED.sort_order,
+          updated_at = now()
+        RETURNING slug
+      ` as unknown as Array<{ slug: string }>
+
+      return NextResponse.json({
+        offset,
+        read: sourceRows.length,
+        upserted: promoted.length,
+        complete: sourceRows.length < limit,
+      }, { headers: { 'Cache-Control': 'no-store' } })
+    }
+
     if (body.action !== 'batch' || !Array.isArray(body.records) ||
       body.records.length < 1 || body.records.length > 100 ||
       !body.records.every(validRecord)) {
@@ -54,7 +136,7 @@ export async function POST(request: Request) {
     }
 
     const payload = JSON.stringify(body.records)
-    const inserted = await sql`
+    const inserted = await staging`
       INSERT INTO public.content_entries
         (collection, slug, title, data, body, published, sort_order)
       SELECT
@@ -77,9 +159,9 @@ export async function POST(request: Request) {
       RETURNING slug
     ` as unknown as Array<{ slug: string }>
 
-    return NextResponse.json({ upserted: inserted.length })
+    return NextResponse.json({ upserted: inserted.length }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
-    console.error('[ninety-plus] FC Mobile catalogue import failed:', error)
-    return NextResponse.json({ error: 'Catalogue batch was not imported.' }, { status: 500 })
+    console.error('[ninety-plus] FC Mobile catalogue operation failed:', error)
+    return NextResponse.json({ error: 'Catalogue operation failed.' }, { status: 500 })
   }
 }
