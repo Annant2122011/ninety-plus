@@ -20,7 +20,7 @@ const isPublished = (entry: { data: { status?: string } }) =>
   entry.data.status === 'published'
 
 const isFcMobileCard = (entry: PlayerEntry) => {
-  const data = entry.data as PlayerEntry['data'] & { edition?: string; gender?: string }
+  const data = entry.data as unknown as Record<string, unknown>
   return data.status === 'published' &&
     (data.edition === 'FC Mobile 27' || data.edition === 'fc-mobile-27') &&
     data.gender !== "Women's Football"
