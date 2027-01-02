@@ -60,7 +60,7 @@ export async function POST(request: Request) {
         DELETE FROM public.content_entries
         WHERE collection = 'players'
         RETURNING slug
-      ` as unknown as Array<{ slug: string }>
+      `
       return NextResponse.json({ deleted: deleted.length })
     }
 
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
         sort_order = EXCLUDED.sort_order,
         updated_at = now()
       RETURNING slug
-    ` as unknown as Array<{ slug: string }>
+    `
     return NextResponse.json({ upserted: inserted.length })
   } catch (error) {
     console.error('[ninety-plus] FC Mobile catalogue import failed:', error)

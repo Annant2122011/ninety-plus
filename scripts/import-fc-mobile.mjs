@@ -20,6 +20,8 @@ import { join } from 'node:path'
 const ORIGIN = 'https://renderz.app'
 const PAGE_SIZE = 24
 const MAX_PAGES = 2_000
+const requestedPages = Number(process.argv.find((arg) => arg.startsWith('--pages='))?.split('=')[1])
+const PAGE_LIMIT = Number.isSafeInteger(requestedPages) && requestedPages > 0 ? Math.min(requestedPages, MAX_PAGES) : MAX_PAGES
 const REQUEST_INTERVAL_MS = 1_050
 const BATCH_SIZE = 80
 const SNAPSHOT_DATE = new Date().toISOString().slice(0, 10)
@@ -287,6 +289,9 @@ async function main() {
 
   let lastRequestAt = 0
   const seen = new Map()
+  const uniqueIds = new Set()
+  const distribution = {}
+  const imageStats = { cardImage: 0, background: 0, both: 0, missingCardImage: 0, missingBackground: 0 }
   let pageCount = 0
   let listed = 0
   let maxOvr = 0
@@ -300,7 +305,7 @@ async function main() {
     console.log(`Cleared ${result.deleted} previous player rows from the isolated target.`)
   }
 
-  for (let page = 1; page <= MAX_PAGES && hasMore; page += 1) {
+  for (let page = 1; page <= PAGE_LIMIT && hasMore; page += 1) {
     const waitMs = Math.max(0, REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt))
     if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs))
     const started = Date.now()
@@ -313,18 +318,27 @@ async function main() {
     for (const raw of listing.players) {
       const record = toImportRecord(raw)
       if (!record) continue
-      const previous = seen.get(record.data.cardId)
-      if (!previous) {
-        seen.set(record.data.cardId, record)
-      } else {
-        // Duplicate list rows are normally the same card exposed under tradeable
-        // and untradeable views. Prefer the row with a valid card render/price.
+      const cardId = record.data.cardId
+      const previous = seen.get(cardId)
+      if (uniqueIds.has(cardId)) {
+        // Duplicate rows on a listing page represent the same card ID.
+        // Reconcile while buffered; skip the ID if it was already imported.
+        if (!previous) continue
         const oldImages = Object.keys(previous.data.cardImages ?? {}).length
         const newImages = Object.keys(record.data.cardImages ?? {}).length
         if (newImages > oldImages || (!previous.data.price && record.data.price)) {
-          seen.set(record.data.cardId, record)
+          seen.set(cardId, record)
         }
+        continue
       }
+      uniqueIds.add(cardId)
+      seen.set(cardId, record)
+      distribution[record.data.ovr] = (distribution[record.data.ovr] ?? 0) + 1
+      if (record.data.cardImageUrl) imageStats.cardImage += 1
+      else imageStats.missingCardImage += 1
+      if (record.data.cardBackgroundUrl) imageStats.background += 1
+      else imageStats.missingBackground += 1
+      if (record.data.cardImageUrl && record.data.cardBackgroundUrl) imageStats.both += 1
       maxOvr = Math.max(maxOvr, record.data.ovr)
       minOvr = Math.min(minOvr, record.data.ovr)
     }
@@ -344,7 +358,7 @@ async function main() {
     }
   }
 
-  if (hasMore) throw new Error(`Reached MAX_PAGES=${MAX_PAGES}; refusing to call the import complete.`)
+  if (hasMore && doImport) throw new Error(`Reached PAGE_LIMIT=${PAGE_LIMIT}; refusing to call the import complete.`)
 
   const remaining = [...seen.values()]
   if (doImport && remaining.length) {
@@ -356,14 +370,6 @@ async function main() {
   }
 
   const records = doImport ? [] : [...seen.values()]
-  const distribution = {}
-  const imageStats = { cardImage: 0, background: 0, both: 0 }
-  for (const item of doImport ? [] : records) {
-    distribution[item.data.ovr] = (distribution[item.data.ovr] ?? 0) + 1
-    if (item.data.cardImageUrl) imageStats.cardImage += 1
-    if (item.data.cardBackgroundUrl) imageStats.background += 1
-    if (item.data.cardImageUrl && item.data.cardBackgroundUrl) imageStats.both += 1
-  }
 
   await mkdir(join(process.cwd(), 'artifacts'), { recursive: true })
   await writeFile(
@@ -372,19 +378,21 @@ async function main() {
       snapshotDate: SNAPSHOT_DATE,
       pagesFetched: pageCount,
       listingRows: listed,
-      uniqueCardIds: doImport ? upserted : records.length,
+      uniqueCardIds: uniqueIds.size,
       maxOvr,
       minOvr: minOvr === 999 ? null : minOvr,
       upserted,
       ovrDistribution: distribution,
       imageCoverage: imageStats,
       complete: !hasMore,
+    pageLimit: PAGE_LIMIT,
+      pageLimit: PAGE_LIMIT,
     }, null, 2),
   )
   console.log(JSON.stringify({
     pagesFetched: pageCount,
     listingRows: listed,
-    uniqueCards: doImport ? upserted : records.length,
+    uniqueCards: uniqueIds.size,
     maxOvr,
     minOvr: minOvr === 999 ? null : minOvr,
     upserted,
