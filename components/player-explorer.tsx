@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Search, SlidersHorizontal, X, LoaderCircle, ArrowDown } from 'lucide-react'
 import { PlayerCard } from '@/components/player-card'
 import { cn } from '@/lib/utils'
@@ -30,8 +30,14 @@ export function PlayerExplorer({ players: initialPlayers, total: initialTotal }:
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
+  const initialRender = useRef(true)
 
   useEffect(() => {
+    if (initialRender.current) {
+      initialRender.current = false
+      return
+    }
+
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       setLoading(true)
@@ -57,7 +63,7 @@ export function PlayerExplorer({ players: initialPlayers, total: initialTotal }:
   }, [query, group, gender, sort])
 
   async function loadMore() {
-    if (loadingMore || players.length >= total) return
+    if (loadingMore || loading || players.length >= total) return
     setLoadingMore(true)
     setError('')
     const nextPage = page + 1
@@ -76,7 +82,7 @@ export function PlayerExplorer({ players: initialPlayers, total: initialTotal }:
     }
   }
 
-  const hasFilters = query.length > 0 || group !== 'All' || gender !== 'All'
+  const hasFilters = query.length > 0 || group !== 'All' || gender !== 'All' || sort !== 'ovr'
 
   return (
     <div>
@@ -90,17 +96,15 @@ export function PlayerExplorer({ players: initialPlayers, total: initialTotal }:
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search 19,789 players, clubs or leagues..."
+              placeholder={`Search ${initialTotal.toLocaleString()} players, clubs or leagues...`}
               className="h-12 w-full rounded-full border border-white/10 bg-black/20 pl-11 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/65 focus:border-gold/45"
             />
           </div>
           <div className="hide-scrollbar flex min-w-0 gap-1 overflow-x-auto rounded-full border border-white/[.07] bg-black/15 p-1" role="group" aria-label="Filter by position">
-            {GROUPS.map((item) => (
-              <button key={item} type="button" onClick={() => setGroup(item)} aria-pressed={group === item} className={cn(
-                'shrink-0 rounded-full px-4 py-2 text-xs font-medium transition duration-200',
-                group === item ? 'bg-primary text-primary-foreground shadow-[0_4px_20px_rgba(214,251,112,.13)]' : 'text-foreground/55 hover:text-foreground',
-              )}>{item}</button>
-            ))}
+            {GROUPS.map((item) => <button key={item} type="button" onClick={() => setGroup(item)} aria-pressed={group === item} className={cn(
+              'shrink-0 rounded-full px-4 py-2 text-xs font-medium transition duration-200',
+              group === item ? 'bg-primary text-primary-foreground shadow-[0_4px_20px_rgba(214,251,112,.13)]' : 'text-foreground/55 hover:text-foreground',
+            )}>{item}</button>)}
           </div>
         </div>
 
@@ -117,7 +121,7 @@ export function PlayerExplorer({ players: initialPlayers, total: initialTotal }:
             {SORTS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
           {hasFilters && (
-            <button type="button" onClick={() => { setQuery(''); setGroup('All'); setGender('All') }} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition hover:text-gold">
+            <button type="button" onClick={() => { setQuery(''); setGroup('All'); setGender('All'); setSort('ovr') }} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted-foreground transition hover:text-gold">
               <X className="size-3.5" /> Clear filters
             </button>
           )}

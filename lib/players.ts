@@ -15,6 +15,7 @@ export type PlayerCardData = {
   league: string
   gender: string
   portraitUrl?: string
+  cardImageUrl?: string
   alternatePositions: string[]
   preferredFoot?: string | null
   pace: number
@@ -41,6 +42,8 @@ export function toPlayerCard(entry: PlayerEntry): PlayerCardData {
     league: data.league ?? '',
     gender: data.gender ?? '',
     portraitUrl: data.portraitUrl ?? (data.playerId ? `https://media.eafc27.wiki/heads/${data.playerId}.webp` : undefined),
+    // Card art is resolved from a remote CDN at runtime; no image bytes are stored in Neon.
+    cardImageUrl: data.playerId ? `https://assets.fodder.gg/renders/${data.playerId}.webp` : undefined,
     alternatePositions: data.alternatePositions ?? [],
     preferredFoot: data.preferredFoot ?? null,
     pace: data.pace,
