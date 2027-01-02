@@ -39,7 +39,17 @@ function validRecord(value: unknown): value is ImportRecord {
 
 // This route exists only on the protected feature-branch preview deployment.
 // Vercel Deployment Protection is the access boundary during this temporary import.
+function isAuthorized(request: Request): boolean {
+  const expected = process.env.FCM_IMPORT_TEMP_TOKEN
+  const provided = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '')
+  return Boolean(expected && provided && provided === expected)
+}
+
 export async function POST(request: Request) {
+  if (!isAuthorized(request)) {
+    return NextResponse.json({ error: 'Not found.' }, { status: 404 })
+  }
+
   const sql = getImportSql()
   if (!sql) {
     return NextResponse.json({ error: 'The isolated import database is not configured.' }, { status: 503 })

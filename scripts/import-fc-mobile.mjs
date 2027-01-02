@@ -274,14 +274,12 @@ async function fetchListingPage(page) {
   throw lastError ?? new Error(`Could not fetch RenderZ page ${page}`)
 }
 
-async function importBatch(endpoint, records) {
+async function importBatch(endpoint, token, records) {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
-        ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
-        : {}),
     },
     body: JSON.stringify({ action: 'batch', records }),
   })
@@ -295,8 +293,9 @@ async function importBatch(endpoint, records) {
 async function main() {
   if (!dryRun && !doImport) throw new Error('Choose --dry-run or --import.')
   const endpoint = (process.env.FCM_IMPORT_URL || '').replace(/\/$/, '') + '/api/internal/catalog-import'
-  if (doImport && !endpoint.startsWith('https://')) {
-    throw new Error('FCM_IMPORT_URL must be an HTTPS origin for --import.')
+  const token = process.env.FCM_IMPORT_TEMP_TOKEN || ''
+  if (doImport && (!endpoint.startsWith('https://') || !token)) {
+    throw new Error('FCM_IMPORT_URL and FCM_IMPORT_TEMP_TOKEN are required for --import.')
   }
 
   let lastRequestAt = 0
@@ -358,7 +357,7 @@ async function main() {
       const all = [...seen.values()]
       while (all.length >= BATCH_SIZE) {
         batch = all.splice(0, BATCH_SIZE)
-        const result = await importBatch(endpoint, batch)
+        const result = await importBatch(endpoint, token, batch)
         upserted += Number(result.upserted ?? 0)
         for (const record of batch) seen.delete(record.data.cardId)
       }
@@ -369,7 +368,7 @@ async function main() {
   if (doImport && remaining.length) {
     for (let index = 0; index < remaining.length; index += BATCH_SIZE) {
       const chunk = remaining.slice(index, index + BATCH_SIZE)
-      const result = await importBatch(endpoint, chunk)
+      const result = await importBatch(endpoint, token, chunk)
       upserted += Number(result.upserted ?? 0)
     }
   }
