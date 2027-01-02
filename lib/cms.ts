@@ -151,7 +151,8 @@ export async function getPlayersCount(): Promise<number> {
 
 export async function getPlayerBySlug(slug: string): Promise<PlayerEntry | null> {
   const entry = await getEntry('players', slug)
-  return entry && isPublished(entry) ? entry : null
+  // Do not serve legacy console/PC rows or any non-FC-Mobile records by direct URL.
+  return entry && isFcMobileCard(entry) ? entry : null
 }
 
 export async function getEvents(): Promise<EventEntry[]> {
