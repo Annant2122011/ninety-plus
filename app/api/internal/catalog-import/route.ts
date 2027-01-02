@@ -37,6 +37,9 @@ function validRecord(value: unknown): value is ImportRecord {
     Number(data?.ovr) >= 1 && Number(data?.ovr) <= 150
 }
 
+// This route exists only on the protected feature-branch preview deployment.
+// Vercel Deployment Protection is the access boundary during this temporary import.
+export async function POST(request: Request) {
   const sql = getImportSql()
   if (!sql) {
     return NextResponse.json({ error: 'The isolated import database is not configured.' }, { status: 503 })
@@ -73,6 +76,7 @@ function validRecord(value: unknown): value is ImportRecord {
         updated_at = now()
       RETURNING slug
     ` as unknown as Array<{ slug: string }>
+
     return NextResponse.json({ upserted: inserted.length })
   } catch (error) {
     console.error('[ninety-plus] FC Mobile catalogue import failed:', error)
