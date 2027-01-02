@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, CalendarClock } from 'lucide-react'
 import { Content } from 'v0-cms/react'
 import { Countdown } from '@/components/countdown'
 import { StatusPill } from '@/components/status-pill'
@@ -8,57 +8,34 @@ import type { EventEntry } from '@/lib/cms'
 
 const LABEL: Record<string, { eyebrow: string; pill: string }> = {
   live: { eyebrow: 'Happening now', pill: 'Live' },
-  upcoming: { eyebrow: 'Next up', pill: 'Upcoming' },
-  ended: { eyebrow: 'Just finished', pill: 'Finished' },
+  upcoming: { eyebrow: 'Next on the calendar', pill: 'Upcoming' },
+  ended: { eyebrow: 'Recently finished', pill: 'Finished' },
 }
 
 export function NextUpPanel({ event }: { event: EventEntry }) {
   const state = eventState(event.data.startDate, event.data.endDate)
-  const target =
-    state === 'upcoming' ? event.data.startDate : (event.data.endDate ?? event.data.startDate)
+  const target = state === 'upcoming' ? event.data.startDate : (event.data.endDate ?? event.data.startDate)
   const copy = LABEL[state]
 
   return (
-    <section className="panel relative overflow-hidden p-6 sm:p-7">
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(120%_100%_at_100%_0%,rgba(232,176,59,0.16),transparent_60%)]"
-      />
-      <div className="relative flex h-full flex-col">
-        <div className="flex items-center justify-between gap-3">
-          <p className="eyebrow">{copy.eyebrow}</p>
-          <StatusPill state={state} label={copy.pill} />
+    <section className="spotlight-card panel relative flex min-h-[320px] flex-col overflow-hidden p-6 sm:p-8">
+      <div aria-hidden className="absolute -right-16 -top-20 size-72 rounded-full bg-gold/[.07] blur-[90px]" />
+      <div className="relative z-10 flex items-center justify-between gap-3">
+        <p className="eyebrow"><CalendarClock className="size-3.5" /> {copy.eyebrow}</p>
+        <StatusPill state={state} label={copy.pill} />
+      </div>
+      <div className="relative z-10 mt-8">
+        <p className="text-[9px] font-semibold uppercase tracking-[.2em] text-muted-foreground">{event.data.kind} / {formatDate(event.data.startDate)}</p>
+        <h2 className="display-title mt-3 max-w-xl text-4xl sm:text-5xl">{event.data.title}</h2>
+        <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground">{event.data.summary}</p>
+        {event.data.rewards && <Content markdown={event.data.rewards} className="rich-text mt-5 text-sm" />}
+      </div>
+      <div className="relative z-10 mt-auto flex flex-wrap items-end justify-between gap-5 border-t border-white/[.08] pt-6">
+        <div>
+          <p className="text-[9px] font-semibold uppercase tracking-[.18em] text-muted-foreground">{state === 'upcoming' ? 'Begins' : 'Ends'} {formatDate(target)}</p>
+          <div className="mt-2 max-w-[260px]"><Countdown target={target} /></div>
         </div>
-
-        <h3 className="display-title mt-3 text-3xl sm:text-4xl">{event.data.title}</h3>
-        <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-          {event.data.summary}
-        </p>
-
-        {event.data.rewards && (
-          <div className="mt-6 border-t border-line pt-5">
-            <p className="eyebrow">Rewards</p>
-            <Content markdown={event.data.rewards} className="rich-text mt-3 text-sm" />
-          </div>
-        )}
-
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-5 pt-7">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              {state === 'upcoming' ? 'Starts' : 'Ends'} {formatDate(target)}
-            </p>
-            <div className="mt-2 w-[260px] max-w-full">
-              <Countdown target={target} />
-            </div>
-          </div>
-          <Link
-            href={`/events/${event.slug}`}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-4 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-foreground/85 transition hover:border-gold/60 hover:text-foreground"
-          >
-            Event details
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </Link>
-        </div>
+        <Link href={`/events/${event.slug}`} className="button-ghost min-h-10 px-4 text-xs">Event details <ArrowUpRight className="size-3.5" /></Link>
       </div>
     </section>
   )
